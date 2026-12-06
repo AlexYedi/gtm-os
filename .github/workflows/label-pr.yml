@@ -1,11 +1,17 @@
 name: Label PR
 
+# YED-598: pull_request, not pull_request_target. Nothing here checks out PR code, same-repo PRs get the job's
+# write permission either way, and GitHub now blocks pull_request_target on public repos by default (4 Dec 2026),
+# which had left this workflow dead.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
     branches:
       - main
+
+permissions:
+  contents: read
 
 jobs:
   add-pr-labels:
@@ -17,14 +23,16 @@ jobs:
       - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           PULL_REQUEST_TITLE: ${{ github.event.pull_request.title }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+          PULL_REQUEST_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         with:
           script: |
             const labelsToAdd = []
 
             const pullRequest = {
-              number: ${{ github.event.pull_request.number }},
+              number: Number(process.env.PULL_REQUEST_NUMBER),
               title: process.env.PULL_REQUEST_TITLE,
-              labelsNames: ${{ toJson(github.event.pull_request.labels.*.name) }}
+              labelsNames: JSON.parse(process.env.PULL_REQUEST_LABELS)  // YED-598: data via env, never inlined into the script
             }
 
             // Select label based on the type in PR title
